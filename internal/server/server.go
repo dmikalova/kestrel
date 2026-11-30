@@ -69,7 +69,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /ping/{token}", s.handlePing)
 	mux.HandleFunc("POST /api/sweep", s.handleSweep)
 
-	return mux
+	return limit(mux)
 }
 
 // handleHealth is liveness only. It deliberately does not touch the database:
