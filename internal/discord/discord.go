@@ -13,6 +13,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/dmikalova/kestrel/internal/alert"
 )
 
 // Colors for the embed strip. Discord takes a decimal RGB integer.
@@ -158,4 +160,53 @@ func (c *Client) post(ctx context.Context, body []byte) (retryable bool, err err
 	default:
 		return false, fmt.Errorf("discord returned %s", resp.Status)
 	}
+}
+
+// colorAmber marks a warning, such as a budget threshold below 100%.
+const colorAmber = 0xE0_A0_30
+
+// Budget announces that the spend crossed a budget threshold.
+func (c *Client) Budget(ctx context.Context, b alert.Budget) error {
+	what := "Spend"
+	if b.Forecast {
+		what = "Forecast spend"
+	}
+
+	color := colorAmber
+	if b.Threshold >= 1 && !b.Forecast {
+		color = colorRed
+	}
+
+	return c.send(ctx, embed{
+		Title: fmt.Sprintf("%s passed %.0f%% of the %s budget", what, b.Threshold*100, b.Name),
+		Description: fmt.Sprintf(
+			"%.2f of %.2f %s spent this month.",
+			b.Cost,
+			b.Amount,
+			b.Currency,
+		),
+		Color: color,
+		Fields: []field{
+			{Name: "Period start", Value: b.Period.UTC().Format(time.DateOnly), Inline: true},
+		},
+	})
+}
+
+// Incident announces that a Cloud Monitoring alert opened or closed.
+func (c *Client) Incident(ctx context.Context, i alert.Incident) error {
+	title, color := i.Policy+" is firing", colorRed
+	if !i.Open {
+		title, color = i.Policy+" resolved", colorGreen
+	}
+
+	e := embed{Title: title, Description: i.Summary, Color: color}
+	if i.Condition != "" {
+		e.Fields = append(e.Fields, field{Name: "Condition", Value: i.Condition})
+	}
+
+	if i.URL != "" {
+		e.Fields = append(e.Fields, field{Name: "Incident", Value: i.URL})
+	}
+
+	return c.send(ctx, e)
 }

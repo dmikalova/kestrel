@@ -241,3 +241,27 @@ func (s *Store) ClaimOverdue(ctx context.Context) ([]Check, error) {
 
 	return overdue, nil
 }
+
+// ClaimAlert records that the alert with key is announced. It reports false
+// if another request already claimed the key, so each alert is posted once.
+func (s *Store) ClaimAlert(ctx context.Context, key string) (bool, error) {
+	tag, err := s.pool.Exec(
+		ctx,
+		`INSERT INTO kestrel.alerts (key) VALUES ($1) ON CONFLICT (key) DO NOTHING`,
+		key,
+	)
+	if err != nil {
+		return false, fmt.Errorf("claim the alert: %w", err)
+	}
+
+	return tag.RowsAffected() == 1, nil
+}
+
+// ReleaseAlert removes a claim, so a redelivery of the alert can post it.
+func (s *Store) ReleaseAlert(ctx context.Context, key string) error {
+	if _, err := s.pool.Exec(ctx, `DELETE FROM kestrel.alerts WHERE key = $1`, key); err != nil {
+		return fmt.Errorf("release the alert: %w", err)
+	}
+
+	return nil
+}

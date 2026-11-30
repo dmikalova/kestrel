@@ -15,7 +15,8 @@ Run `mage ci:fix && mage ci:check` before calling work done. It must print
 | `internal/config`  | Reading `/secrets/config.json` and validating it      |
 | `internal/store`   | The Postgres schema's queries and state transitions   |
 | `internal/discord` | Posting the outage and recovery embeds to the webhook |
-| `internal/server`  | The three routes and the sweep's OIDC check           |
+| `internal/alert`   | Decoding the budget and incident Pub/Sub messages     |
+| `internal/server`  | The routes and the OIDC check of the sweep and alerts |
 | `db/schema.hcl`    | The Atlas schema that CI applies to Supabase          |
 
 ## Rules

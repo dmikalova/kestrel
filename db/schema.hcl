@@ -134,3 +134,25 @@ table "pings" {
     }
   }
 }
+
+// The GCP alerts that kestrel announced. Pub/Sub delivers at least once and a
+// budget publishes the same threshold many times, so a key is posted once.
+table "alerts" {
+  schema = schema.kestrel
+
+  // The event, such as budget:<id>:<period>:<kind>:<threshold>.
+  column "key" {
+    type = text
+    null = false
+  }
+
+  column "posted_at" {
+    type    = timestamptz
+    null    = false
+    default = sql("now()")
+  }
+
+  primary_key {
+    columns = [column.key]
+  }
+}

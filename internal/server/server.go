@@ -1,7 +1,8 @@
 // Package server exposes kestrel over HTTP.
 //
-// Three routes: a liveness probe, the ping that jobs call, and the sweep that
-// Cloud Scheduler calls. The service is public, so the sweep authenticates.
+// Four routes: a liveness probe, the ping that jobs call, the sweep that
+// Cloud Scheduler calls, and the GCP alerts that Pub/Sub pushes. The service
+// is public, so the sweep and the alerts authenticate.
 package server
 
 import (
@@ -34,6 +35,14 @@ type Server struct {
 	audience       string
 	serviceAccount string
 
+	// alertAudience and alertServiceAccount identify the Pub/Sub push.
+	alertAudience       string
+	alertServiceAccount string
+
+	// alerts and poster are the store and the notifier behind /api/alert.
+	alerts alertClaims
+	poster alertPoster
+
 	// validate is swapped in tests. It verifies a Google-signed ID token.
 	validate func(ctx context.Context, token, audience string) (*idtoken.Payload, error)
 }
@@ -45,17 +54,24 @@ type Options struct {
 	Logger         *slog.Logger
 	Audience       string
 	ServiceAccount string
+
+	AlertAudience       string
+	AlertServiceAccount string
 }
 
 // New returns a Server.
 func New(o Options) *Server {
 	return &Server{
-		store:          o.Store,
-		discord:        o.Discord,
-		log:            o.Logger,
-		audience:       o.Audience,
-		serviceAccount: o.ServiceAccount,
-		validate:       idtoken.Validate,
+		store:               o.Store,
+		discord:             o.Discord,
+		log:                 o.Logger,
+		audience:            o.Audience,
+		serviceAccount:      o.ServiceAccount,
+		alertAudience:       o.AlertAudience,
+		alertServiceAccount: o.AlertServiceAccount,
+		alerts:              o.Store,
+		poster:              o.Discord,
+		validate:            idtoken.Validate,
 	}
 }
 
@@ -68,6 +84,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /ping/{token}", s.handlePing)
 	mux.HandleFunc("GET /ping/{token}", s.handlePing)
 	mux.HandleFunc("POST /api/sweep", s.handleSweep)
+	mux.HandleFunc("POST /api/alert", s.handleAlert)
 
 	return limit(mux)
 }
@@ -118,7 +135,7 @@ func (s *Server) handlePing(w http.ResponseWriter, r *http.Request) {
 
 // handleSweep moves overdue checks to down and announces each one.
 func (s *Server) handleSweep(w http.ResponseWriter, r *http.Request) {
-	if err := s.authorizeSweep(r); err != nil {
+	if err := s.authorize(r, s.audience, s.serviceAccount); err != nil {
 		s.log.WarnContext(r.Context(), "rejected a sweep", "error", err)
 		http.Error(w, "forbidden", http.StatusForbidden)
 
@@ -152,26 +169,30 @@ func (s *Server) handleSweep(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(map[string]int{"down": len(overdue)})
 }
 
-// authorizeSweep accepts only a Google-signed ID token that belongs to
-// kestrel's scheduler service account.
-func (s *Server) authorizeSweep(r *http.Request) error {
+// authorize accepts only a Google-signed ID token that belongs to the service
+// account: kestrel's scheduler for the sweep, the Pub/Sub push for alerts.
+func (s *Server) authorize(r *http.Request, audience, serviceAccount string) error {
+	if serviceAccount == "" {
+		return errors.New("no service account is configured")
+	}
+
 	raw, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 	if !ok || strings.TrimSpace(raw) == "" {
 		return errors.New("no bearer token")
 	}
 
 	// Validate checks the Google signature and the expiry. It checks the
-	// audience too, but only when one is configured, which it usually is not:
+	// audience too, but only when one is configured. The sweep has none:
 	// see the comment on config.Config.Audience.
-	p, err := s.validate(r.Context(), raw, s.audience)
+	p, err := s.validate(r.Context(), raw, audience)
 	if err != nil {
 		return fmt.Errorf("validate the ID token: %w", err)
 	}
 
 	// A valid Google token is not enough. Any Google account can mint one, so
-	// the caller's identity is what actually authorizes the sweep.
+	// the caller's identity is what actually authorizes the call.
 	email, _ := p.Claims["email"].(string)
-	if email != s.serviceAccount {
+	if email != serviceAccount {
 		return errors.New("the token belongs to another service account")
 	}
 

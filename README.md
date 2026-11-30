@@ -23,12 +23,22 @@ token, builds the ping URL and writes it to a secret for the caller to read.
 There is no API and no UI for this on purpose: the check list and the
 infrastructure that depends on it stay in one place.
 
+## GCP alerts
+
+Cloud Billing budget notifications and Cloud Monitoring incidents go to one
+Pub/Sub topic. Its push subscription calls `POST /api/alert` with an OIDC token
+from the push service account. kestrel posts each budget threshold once per
+month, and each incident when it opens and when it closes. The `alerts` table
+holds the keys that are posted.
+
 ## Routes
 
 | Route             | Caller          | Auth                       |
 | ----------------- | --------------- | -------------------------- |
 | `POST /ping/{t}`  | Any job         | The token in the URL       |
 | `POST /api/sweep` | Cloud Scheduler | OIDC, checked against both |
+| `POST /api/alert` | Pub/Sub push    | OIDC, the push account     |
+| `GET /robots.txt` | Crawlers        | None                       |
 | `GET /health`     | Cloud Run       | None                       |
 
 ## Developing

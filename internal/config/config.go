@@ -38,6 +38,13 @@ type Config struct {
 	Audience       string
 	ServiceAccount string
 
+	// AlertAudience and AlertServiceAccount authorize the Pub/Sub push of the
+	// GCP alerts. Both are known before the service exists: the audience is the
+	// custom domain URL of the route. Without AlertServiceAccount the route
+	// rejects every request.
+	AlertAudience       string
+	AlertServiceAccount string
+
 	Port string
 }
 
@@ -48,6 +55,8 @@ type secrets struct {
 	Checks                 string `json:"CHECKS"`
 	SweepAudience          string `json:"SWEEP_AUDIENCE"`
 	SweepServiceAccount    string `json:"SWEEP_SERVICE_ACCOUNT"`
+	AlertAudience          string `json:"ALERT_AUDIENCE"`
+	AlertServiceAccount    string `json:"ALERT_SERVICE_ACCOUNT"`
 }
 
 // Load reads the mounted secret and the environment, then validates both.
@@ -74,12 +83,14 @@ func Load(path string) (Config, error) {
 	}
 
 	cfg := Config{
-		DatabaseURL:    s.DatabaseURLTransaction,
-		DiscordWebhook: s.DiscordWebhook,
-		Checks:         checks,
-		Audience:       s.SweepAudience,
-		ServiceAccount: s.SweepServiceAccount,
-		Port:           os.Getenv("PORT"),
+		DatabaseURL:         s.DatabaseURLTransaction,
+		DiscordWebhook:      s.DiscordWebhook,
+		Checks:              checks,
+		Audience:            s.SweepAudience,
+		ServiceAccount:      s.SweepServiceAccount,
+		AlertAudience:       s.AlertAudience,
+		AlertServiceAccount: s.AlertServiceAccount,
+		Port:                os.Getenv("PORT"),
 	}
 	if cfg.Port == "" {
 		cfg.Port = "8080"

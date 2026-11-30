@@ -89,11 +89,13 @@ func run() error {
 	srv := &http.Server{
 		Addr: ":" + cfg.Port,
 		Handler: server.New(server.Options{
-			Store:          db,
-			Discord:        webhook,
-			Logger:         log,
-			Audience:       cfg.Audience,
-			ServiceAccount: cfg.ServiceAccount,
+			Store:               db,
+			Discord:             webhook,
+			Logger:              log,
+			Audience:            cfg.Audience,
+			ServiceAccount:      cfg.ServiceAccount,
+			AlertAudience:       cfg.AlertAudience,
+			AlertServiceAccount: cfg.AlertServiceAccount,
 		}).Handler(),
 		ReadHeaderTimeout: readHeaderTimeout,
 	}
