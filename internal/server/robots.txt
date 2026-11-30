@@ -1,0 +1,6 @@
+# App policy: this host serves an app, not public pages. No crawler access.
+# Content signals: https://contentsignals.org
+
+User-agent: *
+Content-Signal: search=no, ai-train=no, ai-input=no
+Disallow: /

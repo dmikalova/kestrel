@@ -64,6 +64,7 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /health", s.handleHealth)
+	mux.HandleFunc("GET /robots.txt", handleRobots)
 	mux.HandleFunc("POST /ping/{token}", s.handlePing)
 	mux.HandleFunc("GET /ping/{token}", s.handlePing)
 	mux.HandleFunc("POST /api/sweep", s.handleSweep)
