@@ -31,17 +31,24 @@ const (
 // Client posts to one webhook URL.
 type Client struct {
 	webhook string
+	userID  string
 	http    *http.Client
 }
 
-// New returns a client for the given webhook URL.
-func New(webhook string) (*Client, error) {
+// New returns a client for the given webhook URL. userID is the Discord user
+// that each red or amber alert mentions. Empty mentions nobody.
+func New(webhook, userID string) (*Client, error) {
 	if !strings.HasPrefix(webhook, "https://") {
 		return nil, errors.New("the webhook must be an https URL")
 	}
 
+	if strings.Trim(userID, "0123456789") != "" {
+		return nil, errors.New("the Discord user ID must be a number")
+	}
+
 	return &Client{
 		webhook: webhook,
+		userID:  userID,
 		http:    &http.Client{Timeout: requestTimeout},
 	}, nil
 }
@@ -61,10 +68,13 @@ type embed struct {
 }
 
 type payload struct {
-	Embeds []embed `json:"embeds"`
-	// An alarm names a host and a job. Neither should ever ring a phone.
+	// Content holds the mention. Discord does not notify for one in an embed.
+	Content string  `json:"content,omitempty"`
+	Embeds  []embed `json:"embeds"`
+	// Parse stays empty, so text from an alert can never mention anyone.
 	AllowedMentions struct {
 		Parse []string `json:"parse"`
+		Users []string `json:"users,omitempty"`
 	} `json:"allowed_mentions"`
 }
 
@@ -101,6 +111,13 @@ func (c *Client) send(ctx context.Context, e embed) error {
 	var p payload
 	p.Embeds = []embed{e}
 	p.AllowedMentions.Parse = []string{}
+
+	// The channel is muted, so only a mention reaches the reader. A recovery
+	// needs no action.
+	if c.userID != "" && e.Color != colorGreen {
+		p.Content = "<@" + c.userID + ">"
+		p.AllowedMentions.Users = []string{c.userID}
+	}
 
 	body, err := json.Marshal(p)
 	if err != nil {

@@ -31,7 +31,7 @@ func capture(t *testing.T) (*Client, *[]embed) {
 	}))
 	t.Cleanup(srv.Close)
 
-	c, err := New(srv.URL)
+	c, err := New(srv.URL, "")
 	if err != nil {
 		t.Fatal(err)
 	}

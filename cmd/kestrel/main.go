@@ -81,7 +81,7 @@ func run() error {
 
 	log.Info("reconciled the checks", "count", len(declared))
 
-	webhook, err := discord.New(cfg.DiscordWebhook)
+	webhook, err := discord.New(cfg.DiscordWebhook, cfg.DiscordUserID)
 	if err != nil {
 		return fmt.Errorf("configure Discord: %w", err)
 	}

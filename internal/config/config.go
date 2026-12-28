@@ -29,7 +29,9 @@ type Check struct {
 type Config struct {
 	DatabaseURL    string
 	DiscordWebhook string
-	Checks         []Check
+	// DiscordUserID is the user that red and amber alerts mention, or "".
+	DiscordUserID string
+	Checks        []Check
 
 	// Audience and ServiceAccount authorize the Cloud Scheduler sweep call.
 	// Audience may be empty: the Cloud Run URL is only known after the service
@@ -52,6 +54,7 @@ type Config struct {
 type secrets struct {
 	DatabaseURLTransaction string `json:"DATABASE_URL_TRANSACTION"`
 	DiscordWebhook         string `json:"DISCORD_WEBHOOK"`
+	DiscordUserID          string `json:"DISCORD_USER_ID"`
 	Checks                 string `json:"CHECKS"`
 	SweepAudience          string `json:"SWEEP_AUDIENCE"`
 	SweepServiceAccount    string `json:"SWEEP_SERVICE_ACCOUNT"`
@@ -85,6 +88,7 @@ func Load(path string) (Config, error) {
 	cfg := Config{
 		DatabaseURL:         s.DatabaseURLTransaction,
 		DiscordWebhook:      s.DiscordWebhook,
+		DiscordUserID:       s.DiscordUserID,
 		Checks:              checks,
 		Audience:            s.SweepAudience,
 		ServiceAccount:      s.SweepServiceAccount,
